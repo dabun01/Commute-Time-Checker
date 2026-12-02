@@ -1,7 +1,44 @@
 import { autocompletePlaces, placeDetails, driveMatrix } from "./google.js";
 
 // places.js: saved places (work, church, ...) stored in chrome.storage.sync
-const ICONS = ["🏢", "⛪", "🏠", "🎓", "🏋️", "🛒", "❤️", "📍"];
+// Place icons: id is what gets saved, file lives in /icons
+const ICONS = [
+  { id: "work",     label: "Work",     file: "work-case-filled-svgrepo-com.svg" },
+  { id: "church",   label: "Church",   file: "church-svgrepo-com.svg" },
+  { id: "home",     label: "Home",     file: "house-svgrepo-com.svg" },
+  { id: "school",   label: "School",   file: "grad-cap-svgrepo-com.svg" },
+  { id: "gym",      label: "Gym",      file: "dumbbell-weight-svgrepo-com.svg" },
+  { id: "shopping", label: "Shopping", file: "shopping-cart-svgrepo-com.svg" },
+  { id: "favorite", label: "Favorite", file: "heart-svgrepo-com.svg" },
+  { id: "other",    label: "Other",    file: "location-svgrepo-com.svg" },
+];
+const DEFAULT_ICON = ICONS[0].id;
+
+// <span> drawn with an SVG as a mask, so it takes the CSS text color (currentColor)
+function svgIcon(file, className = "svg-icon") {
+  const span = document.createElement("span");
+  span.className = className;
+  span.setAttribute("aria-hidden", "true");
+  const url = `url("icons/${file}")`;
+  span.style.webkitMaskImage = url;
+  span.style.maskImage = url;
+  return span;
+}
+// Icon colors: id is what gets saved
+const COLORS = [
+  { id: "black",  label: "Black",  hex: "#000000" },
+  { id: "red",    label: "Red",    hex: "#FF0000" },
+  { id: "green",  label: "Green",  hex: "#008000" },
+  { id: "blue",   label: "Blue",   hex: "#0000FF" },
+  { id: "yellow", label: "Yellow", hex: "#FFD700" },
+  { id: "orange", label: "Orange", hex: "#FFA500" },
+  { id: "pink",   label: "Pink",   hex: "#FF69B4" },
+  { id: "purple", label: "Purple", hex: "#800080" },
+];
+const DEFAULT_COLOR = COLORS[0].id;
+const colorHex = (id) => (COLORS.find(c => c.id === id) ?? COLORS[0]).hex;
+
+const iconFile = (id) => (ICONS.find(i => i.id === id) ?? ICONS.at(-1)).file;
 
 const list      = document.getElementById("place-list");
 const emptyMsg  = document.getElementById("places-empty");
@@ -10,6 +47,7 @@ const form      = document.getElementById("place-form");
 const nameIn    = document.getElementById("place-name");
 const addrIn    = document.getElementById("place-address");
 const iconPick  = document.getElementById("icon-picker");
+const colorPick = document.getElementById("color-picker");
 const cancelBtn = document.getElementById("place-cancel");
 const suggestBox = document.getElementById("place-suggestions");
 const aptInput  = document.getElementById("address");   // apartment address (filled by popup.js)
@@ -37,9 +75,8 @@ function pillFor(place) {
   const head = document.createElement("div");
   head.className = "pill-head";
 
-  const icon = document.createElement("span");
-  icon.className = "pill-icon";
-  icon.textContent = place.icon;
+  const icon = svgIcon(iconFile(place.icon), "svg-icon pill-icon");
+  icon.style.color = colorHex(place.color);
 
   const name = document.createElement("span");
   name.className = "pill-name";
@@ -50,8 +87,8 @@ function pillFor(place) {
   distance.className = "pill-distance";
   distance.textContent = commute?.to ? formatMiles(commute.to.meters) : "";
 
-  const edit = iconButton("edit", `Edit ${place.name}`, EDIT_SVG, () => openForm(place));
-  const del  = iconButton("delete", `Delete ${place.name}`, DELETE_SVG, () => {
+  const edit = iconButton("edit", `Edit ${place.name}`, "edit-svgrepo-com.svg", () => openForm(place));
+  const del  = iconButton("delete", `Delete ${place.name}`, "delete-svgrepo-com.svg", () => {
     places = places.filter(p => p.id !== place.id);
     save();
     render();
@@ -143,43 +180,74 @@ function formatMiles(meters) {
 // popup.js fires "change" after it auto-fills the address; users fire it on Enter/blur
 aptInput.addEventListener("change", refreshCommutes);
 
-function iconButton(cls, label, svg, onClick) {
+function iconButton(cls, label, file, onClick) {
   const b = document.createElement("button");
   b.type = "button";
   b.className = `pill-btn ${cls}`;
   b.setAttribute("aria-label", label);
   b.title = label;
-  b.innerHTML = svg;   // static SVG only, never user data
+  b.append(svgIcon(file));
   b.addEventListener("click", onClick);
   return b;
 }
 
 // ---------- icon picker ----------
 function buildIconPicker() {
-  for (const emoji of ICONS) {
+  for (const { id, label: text, file } of ICONS) {
     const label = document.createElement("label");
+    label.title = text;
     const radio = document.createElement("input");
     radio.type = "radio";
     radio.name = "place-icon";
-    radio.value = emoji;
+    radio.value = id;
+    radio.setAttribute("aria-label", text);
     const span = document.createElement("span");
-    span.textContent = emoji;
+    span.append(svgIcon(file));
     label.append(radio, span);
     iconPick.append(label);
   }
 }
 
-const selectIcon = (emoji) => {
-  for (const r of iconPick.querySelectorAll("input")) r.checked = r.value === emoji;
+const selectIcon = (id) => {
+  for (const r of iconPick.querySelectorAll("input")) r.checked = r.value === id;
 };
-const selectedIcon = () => iconPick.querySelector("input:checked")?.value ?? ICONS[0];
+const selectedIcon = () => iconPick.querySelector("input:checked")?.value ?? DEFAULT_ICON;
+
+// ---------- color picker ----------
+function buildColorPicker() {
+  for (const { id, label: text, hex } of COLORS) {
+    const label = document.createElement("label");
+    label.title = text;
+    const radio = document.createElement("input");
+    radio.type = "radio";
+    radio.name = "place-color";
+    radio.value = id;
+    radio.setAttribute("aria-label", text);
+    radio.addEventListener("change", () => previewColor(id));
+    const swatch = document.createElement("span");
+    swatch.className = "swatch";
+    swatch.style.backgroundColor = hex;
+    label.append(radio, swatch);
+    colorPick.append(label);
+  }
+}
+
+// Tint the icon picker so you can see the color on the icons while choosing
+const previewColor = (id) => iconPick.style.setProperty("--icon-color", colorHex(id));
+
+const selectColor = (id) => {
+  for (const r of colorPick.querySelectorAll("input")) r.checked = r.value === id;
+  previewColor(id);
+};
+const selectedColor = () => colorPick.querySelector("input:checked")?.value ?? DEFAULT_COLOR;
 
 // ---------- add / edit form ----------
 function openForm(place = null) {
   editingId = place?.id ?? null;
   nameIn.value = place?.name ?? "";
   addrIn.value = place?.address ?? "";
-  selectIcon(place?.icon ?? ICONS[0]);
+  selectIcon(place?.icon ?? DEFAULT_ICON);
+  selectColor(place?.color ?? DEFAULT_COLOR);
   form.querySelector("legend").textContent = place ? "Edit place" : "New place";
   form.hidden = false;
   addBtn.hidden = true;
@@ -202,6 +270,7 @@ form.addEventListener("submit", (e) => {
     name: nameIn.value.trim(),
     address: addrIn.value.trim(),
     icon: selectedIcon(),
+    color: selectedColor(),
   };
   if (!data.name || !data.address) return;
 
@@ -369,13 +438,8 @@ nameIn.addEventListener("keydown", (e) => {
 
 nameIn.addEventListener("blur", hideSuggestions);
 
-// ---------- icons ----------
-const EDIT_SVG = `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-  <path fill="currentColor" d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zm17.71-10.21a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>`;
-const DELETE_SVG = `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-  <path fill="currentColor" d="M9 3h6l1 1h4v2H4V4h4l1-1zM6 8h12l-1 12a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2L6 8zm4 3v8h1.5v-8H10zm2.5 0v8H14v-8h-1.5z"/></svg>`;
-
 // ---------- init ----------
 buildIconPicker();
+buildColorPicker();
 ({ places = [] } = await chrome.storage.sync.get("places"));
 refreshCommutes();

@@ -57,7 +57,17 @@ h2 { font-size: 14px; margin: 0; }
   align-items: center;
   gap: 8px;
 }
-.pill-icon { font-size: 18px; line-height: 1; }
+/* SVG icons from /icons, drawn as masks so they follow the text color */
+.svg-icon {
+  display: inline-block;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  background-color: currentColor;
+  -webkit-mask: no-repeat center / contain;
+  mask: no-repeat center / contain;
+}
+.pill-icon { width: 18px; height: 18px; }
 .pill-name {
   flex: 1;
   min-width: 0;
@@ -104,7 +114,7 @@ h2 { font-size: 14px; margin: 0; }
   margin: 8px 0 0;
 }
 #place-form legend { font-size: 13px; font-weight: 600; padding: 0 4px; }
-#place-form label { margin-top: 8px; }
+#place-form fieldset > label { margin-top: 8px; }
 
 /* ---------- name autocomplete (Google-style) ---------- */
 .autocomplete { position: relative; }
@@ -150,7 +160,7 @@ h2 { font-size: 14px; margin: 0; }
 .icon-picker {display: flex; flex-wrap: wrap; gap: 4px; }
 .icon-picker label { margin: 0; cursor: pointer; }
 .icon-picker input { position: absolute; opacity: 0; pointer-events: none; }
-.icon-picker span {
+.icon-picker label > span {
   display: grid;
   place-items: center;
   width: 32px;
@@ -159,8 +169,29 @@ h2 { font-size: 14px; margin: 0; }
   border: 1px solid #ccc;
   border-radius: 8px;
 }
+.icon-picker .svg-icon { width: 18px; height: 18px; color: var(--icon-color, #000); }
 .icon-picker input:checked + span { background: #d6e3f2; border-color: #1f1f1f; }
 .icon-picker input:focus-visible + span { outline: 2px solid #1a5fb4; }
+
+.color-picker { display: flex; flex-wrap: wrap; gap: 4px; }
+.color-picker label {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  cursor: pointer;
+}
+.color-picker input { position: absolute; opacity: 0; pointer-events: none; }
+.color-picker .swatch {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15);
+}
+/* selected: white gap + dark ring around the swatch */
+.color-picker input:checked + .swatch { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #1f1f1f; }
+.color-picker input:focus-visible + .swatch { outline: 2px solid #1a5fb4; outline-offset: 4px; }
 
 .form-actions {
   display: flex;
@@ -176,4 +207,5 @@ h2 { font-size: 14px; margin: 0; }
 }
 .secondary { background: #fff; border: 1px solid #ccc; }
 .primary { background: #1a5fb4; color: #fff; border: 1px solid #1a5fb4; }
+.pill-btn.delete .svg-icon { width: 18px; height: 18px; }
 .pill-btn.delete:hover { color: #d93025; background: #fce8e6; }
